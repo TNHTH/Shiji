@@ -57,21 +57,35 @@ func jpeg(_ image: CGImage, cursor: CGPoint?, quality: Double) throws -> Data {
     return data as Data
 }
 
+// A serial worker keeps bitmap drawing and entropy coding off the main actor.
+// Never enqueue the next sample until the previous one is committed.
+actor ImageWorker {
+    func render(_ image:CGImage, cursor:CGPoint?, quality:Double) throws -> Data {
+        try Task.checkCancellation()
+        return try autoreleasepool {try jpeg(image,cursor:cursor,quality:quality)}
+    }
+    func compact(_ bytes:Data) throws -> Data {
+        try Task.checkCancellation()
+        return autoreleasepool {CompactJPEG.encode(bytes)}
+    }
+}
+
 @MainActor final class Camera {
-    private var content: SCShareableContent?
-    private var generation = 0
-    func invalidate() { generation += 1; content = nil }
+    let worker=ImageWorker()
+    private var displays: [SCDisplay]?
+    private(set) var generation = 0
+    func invalidate() { generation += 1; displays = nil }
 
     func take(_ settings: Settings) async throws -> Frame {
         guard sessionAvailable() else { throw Problem("屏幕不可用，已暂停") }
         let original = generation
-        if content == nil {
+        if displays == nil {
             let screens = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly:true)
             guard generation == original else { throw Problem("显示器已变化") }
-            content = screens
+            displays = screens.displays
         }
         try Task.checkCancellation()
-        guard let displays = content?.displays else { throw Problem("没有可用显示器") }
+        guard let displays, !displays.isEmpty else { throw Problem("没有可用显示器") }
         func pointer() -> CGPoint? { CGEvent(source:nil)?.location }
         let start = pointer()
         let target = settings.follow ? displays.first { d in
@@ -101,7 +115,9 @@ func jpeg(_ image: CGImage, cursor: CGPoint?, quality: Double) throws -> Data {
             return CGPoint(x:floor((p.x-bounds.minX)*CGFloat(image.width)/bounds.width),
                            y:floor((p.y-bounds.minY)*CGFloat(image.height)/bounds.height))
         }
-        let data = try jpeg(image, cursor:point, quality:settings.quality)
+        let data = try await worker.render(image,cursor:point,quality:settings.quality)
+        try Task.checkCancellation()
+        guard generation == original else {throw Problem("显示器已变化")}
         return Frame(bytes:data, time:time, app:front, display:d.displayID, width:image.width,
                      height:image.height, cursor:point, idle:idle.isFinite && idle >= 0 && idle < 864000 ? Int(idle) : nil)
     }

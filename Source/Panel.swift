@@ -43,11 +43,15 @@ struct Panel: View {
                     .foregroundStyle(active ? Color.red : (ready ? tint : Color.orange))
                 Text(label).fontWeight(.medium)
             }.font(.system(size:13))
-            TimelineView(.periodic(from:.now,by:active && r.visible ? 1 : 3600)) { _ in
-                Text(r.elapsed()).font(.system(size:50,weight:.medium,design:.rounded))
-                    .monospacedDigit().tracking(-1.4).lineLimit(1).minimumScaleFactor(0.8)
-                    .contentTransition(.identity)
-            }.frame(height:61)
+            Group {
+                if active && r.visible {
+                    TimelineView(.periodic(from:.now,by:1)) { _ in Text(r.elapsed()) }
+                } else {
+                    Text(r.elapsed())
+                }
+            }.font(.system(size:50,weight:.medium,design:.rounded))
+                .monospacedDigit().tracking(-1.4).lineLimit(1).minimumScaleFactor(0.8)
+                .contentTransition(.identity).frame(height:61)
             if ready {
             HStack(spacing:15) {
                 Text("间隔").font(.system(size:13)).fixedSize()

@@ -13,6 +13,7 @@ for n in 16 32 128 256 512; do
     sips -z $((n*2)) $((n*2)) "$dir/full.png" --out "$dir/Clock.iconset/icon_${n}x${n}@2x.png" >/dev/null
 done
 iconutil -c icns "$dir/Clock.iconset" -o "$app/Contents/Resources/Clock.icns"
+if command -v python3 >/dev/null; then python3 PackIcon.py "$app/Contents/Resources/Clock.icns"; fi
 cp Codec/{LICENSE.md,README.ijg,Notice.txt} "$app/Contents/Resources/"
 swiftc -I Codec -Xlinker -dead_strip -Osize -whole-module-optimization -target arm64-apple-macos27.0 *.swift Codec/libturbojpeg.a -o "$app/Contents/MacOS/Shiji"
 strip -x "$app/Contents/MacOS/Shiji"

@@ -126,6 +126,10 @@ private func verify(_ root:URL) throws {
                 let edited=try jpeg(fixture(width,k,edit:true),cursor:marker,quality:width==1280 ? 0.48:0.62)
                 let same=try meanBits(original)==meanBits(edited)
                 print("OCR",width,k,"regions",left.count,"textEqual",left==right,"oneDigitJPEGDiffers",original != edited,"sameMeanBits",same)
+                if left != right {
+                    let repeatLeft=try ocr(original), repeatRight=try ocr(packed)
+                    print("OCR recheck",width,k,"sourceStable",left==repeatLeft,"packedStable",right==repeatRight,"retryEqual",repeatLeft==repeatRight)
+                }
                 fflush(stdout)
                 #endif
                 sum+=original.count
@@ -183,11 +187,64 @@ private func verify(_ root:URL) throws {
     try check(try save(frame(jpg,60),session:"two").written>0,"new session")
     try check(try save(frame(jpg,86400),session:"two").written>0,"new day")
     try check(try save(frame(jpg,86400),session:"two").written==0,"same time")
+    #if !BASE
+    a.releaseCaches()
+    try check(try save(frame(jpg,86405),session:"two").written>0,"memory pressure fallback")
+    #endif
     let bad=Data(repeating:9,count:3000)
     try check(CompactJPEG.encode(bad)==bad,"fallback")
     print("PASS exact repeats, time/idle, summary, one digit, cursor, app, display, pause, missing or edited source, failed log, session/day, codec fallback")
 }
 #endif
+#if PIPELINE
+@main struct Pipeline {
+    @MainActor static func main() async throws {
+        let root=fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer {try? fm.removeItem(at:root)}
+        let archive=Archive(root:root)
+        let settings=Settings()
+        let fixtures=try (0..<4).map{try fixture(1440,$0)}
+        #if !BASE
+        let worker=ImageWorker()
+        #endif
+        for scenario in ["still","mixed","dynamic"] {
+            let start=clock()
+            var mainNS:UInt64=0
+            var bytes=0
+            let t=DispatchTime.now().uptimeNanoseconds
+            for i in 0..<96 {
+                let j=scenario=="dynamic" ? i : scenario=="still" ? 0 : i/3
+                let p=CGPoint(x:200+j,y:195)
+                let begin=clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
+                try archive.checkSpace()
+                #if BASE
+                bytes += try autoreleasepool {
+                    let raw=try jpeg(fixtures[j%4],cursor:p,quality:settings.quality)
+                    return try archive.save(event:"frame",session:scenario,settings:settings,frame:frame(raw,i*5,p))?.written ?? 0
+                }
+                mainNS += clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)-begin
+                #else
+                mainNS += clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)-begin
+                let raw=try await worker.render(fixtures[j%4],cursor:p,quality:settings.quality)
+                let check=clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
+                let sample=frame(raw,i*5,p)
+                let needed=archive.needsCompression(sample)
+                mainNS += clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)-check
+                let packed=needed ? try await worker.compact(raw):nil
+                let finish=clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
+                bytes += try autoreleasepool {
+                    try archive.save(event:"frame",session:scenario,settings:settings,frame:sample,prepared:packed)?.written ?? 0
+                }
+                mainNS += clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)-finish
+                #endif
+            }
+            let cpu=Double(clock()-start)/Double(CLOCKS_PER_SEC)/96*1000
+            let wall=Double(DispatchTime.now().uptimeNanoseconds-t)/96e6
+            print(scenario,bytes,Double(mainNS)/96e6,cpu,wall,memory())
+        }
+    }
+}
+#else
 @main struct Storage {
  static func main() {
     let root=fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -204,3 +261,4 @@ private func verify(_ root:URL) throws {
     if failed {exit(1)}
  }
 }
+#endif

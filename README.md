@@ -4,7 +4,7 @@
 <h1 align="center">时迹 · Shiji</h1>
 <p align="center">在 Mac 上定时截屏，把一天的工作整理成可以回看的本地时间线。</p>
 <p align="center">
-  <a href="https://github.com/TNHTH/Shiji/releases/download/v1.2/Shiji-1.2-macOS-arm64.zip"><strong>下载时迹 1.2（约 1.1 MB）</strong></a>
+  <a href="https://github.com/TNHTH/Shiji/releases/download/v1.3/Shiji-1.3-macOS-arm64.zip"><strong>下载时迹 1.3（约 792 KB）</strong></a>
   &nbsp; · &nbsp;
   <a href="https://github.com/TNHTH/Shiji/releases/latest">版本说明</a>
   &nbsp; · &nbsp;
@@ -17,13 +17,20 @@
   &nbsp;
   <img src="docs/images/recording.png" width="320" alt="深色模式下的记录窗口，显示计时、采样次数、图片大小以及结束和暂停按钮">
 </p>
-<p align="center"><sub>时迹 1.2 的浅色与深色界面，记录数据为演示值。</sub></p>
+<p align="center"><sub>时迹 1.2 的浅色与深色界面，1.3 沿用这套布局，记录数据为演示值。</sub></p>
 
 工作或学习前，点一下「开始记录」。时迹默认每 5 秒截取鼠标所在的屏幕，按日期保存截图、时间线和回顾。之后可以从某个时间段的代表截图入手，找到当时在读的论文、修改的代码或查阅的网页。
 
+## 1.3 更新
+
+- 控制窗口优先在 Mac 内建屏打开。截图目标仍按已保存的设置选择。使用「跟随鼠标」时，指针移到外接屏就会记录外接屏。
+- 把鼠标标记绘制和常规 JPEG 编码移出主线程。窗口关闭后释放面板，完全被遮挡时停用计时器刷新。
+- 回顾按块读取时间线，后续暂停只增量更新统计。遇到内存压力会释放缓存，之后按需重建。所有采样点仍写入时间线。
+- [查看测试数据与复现方法](docs/Performance.md)
+
 ## 安装与授权
 
-1. **下载应用**　点击上方的下载链接，或在 [Releases 的 Assets 列表](https://github.com/TNHTH/Shiji/releases/tag/v1.2)中选择 `Shiji-1.2-macOS-arm64.zip`。标有 `Source code` 的压缩包用于自行编译。
+1. **下载应用**　点击上方的下载链接，或在 [Releases 的 Assets 列表](https://github.com/TNHTH/Shiji/releases/tag/v1.3)中选择 `Shiji-1.3-macOS-arm64.zip`。标有 `Source code` 的压缩包用于自行编译。
 2. **安装**　在访达中双击 ZIP，将解压出的「时迹.app」拖入「应用程序」，然后从「应用程序」打开。
 3. **允许截屏**　点「设置录屏权限」，在「系统设置 → 隐私与安全性 → 屏幕与系统录音」里开启「时迹」。如果列表中没有它，点下方的「＋」添加。按系统提示退出并重新打开。可参阅 [Apple 录屏权限说明](https://support.apple.com/zh-cn/guide/mac-help/mchld6aa7d23/27/mac/27)。
 4. **试用一次**　保留默认的 5 秒间隔，点「开始记录」。如果系统询问是否允许访问「文稿」，请允许写入。约 15 秒后从菜单栏选择「结束记录」，再点「打开记录文件夹」查看结果。
@@ -33,14 +40,14 @@
 <details>
 <summary>校验下载文件（可选）</summary>
 
-将应用 ZIP 和 [SHA256SUMS.txt](https://github.com/TNHTH/Shiji/releases/download/v1.2/SHA256SUMS.txt) 保存到同一目录。如果两者都在「下载」文件夹，在终端运行以下命令。
+将应用 ZIP 和 [SHA256SUMS.txt](https://github.com/TNHTH/Shiji/releases/download/v1.3/SHA256SUMS.txt) 保存到同一目录。如果两者都在「下载」文件夹，在终端运行以下命令。
 
 ```sh
 cd ~/Downloads
 shasum -a 256 -c SHA256SUMS.txt
 ```
 
-显示 `Shiji-1.2-macOS-arm64.zip: OK` 表示文件与该版本的校验值一致。如不一致，请勿运行。
+显示 `Shiji-1.3-macOS-arm64.zip: OK` 表示文件与该版本的校验值一致。如不一致，请勿运行。
 
 </details>
 
@@ -104,7 +111,7 @@ shasum -a 256 -c SHA256SUMS.txt
 
 ## 从源码构建
 
-使用 Apple Silicon Mac、macOS 27 SDK 和 Xcode 命令行工具。主程序使用 Swift、SwiftUI、AppKit 和 ScreenCaptureKit。仓库已包含所需的 arm64 静态库。
+使用 Apple Silicon Mac、macOS 27 SDK 和 Xcode 命令行工具。可选的 Python 3 脚本只在构建时无损压缩图标。主程序使用 Swift、SwiftUI、AppKit 和 ScreenCaptureKit。仓库已包含所需的 arm64 静态库。
 
 ```sh
 git clone https://github.com/TNHTH/Shiji.git

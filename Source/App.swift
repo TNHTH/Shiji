@@ -4,6 +4,20 @@ import AppKit
 @MainActor final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDelegate {
     var r = Recorder()
     var window:NSWindow!
+    private let pressure=DispatchSource.makeMemoryPressureSource(eventMask:[.warning,.critical],queue:.main)
+    private var releaseTask:Task<Void,Never>?
+    private func makePanel() -> NSHostingView<Panel> {
+        NSHostingView(rootView:Panel(r:r){[weak self] in self?.closeWindow(); NSApp.hide(nil)})
+    }
+    private func hidePanel() {
+        r.visible=false
+        releaseTask?.cancel()
+        releaseTask=Task { [weak self] in
+            do {try await Task.sleep(for:.milliseconds(300))} catch {return}
+            guard let self, !r.visible, !window.isMiniaturized else {return}
+            window.contentView=nil
+        }
+    }
     let extra = NSStatusBar.system.statusItem(withLength:NSStatusItem.variableLength)
     let quick = NSMenu()
     func item(_ text:String, _ action:Selector, _ key:String = "", symbol:String?=nil)->NSMenuItem {
@@ -13,6 +27,11 @@ import AppKit
         return v
     }
     func applicationDidFinishLaunching(_ n:Notification) {
+        pressure.setEventHandler { [weak self] in
+            // Rebuild on demand without touching files or interrupting recording.
+            self?.r.archive.releaseCaches()
+        }
+        pressure.activate()
         let menu = NSMenu()
         let application = NSMenu()
         application.addItem(item("显示时迹",#selector(show),"0"))
@@ -22,8 +41,7 @@ import AppKit
         application.addItem(item("退出时迹",#selector(quit),"q"))
         menu.addItem(withTitle:"",action:nil,keyEquivalent:"").submenu = application
         NSApp.mainMenu = menu
-        let panel = Panel(r:r){[weak self] in self?.closeWindow(); NSApp.hide(nil)}
-        let host = NSHostingView(rootView:panel)
+        let host = makePanel()
         window = NSWindow(contentRect:NSRect(origin:.zero,size:host.fittingSize),styleMask:[.titled,.closable,.miniaturizable,.fullSizeContentView],backing:.buffered,defer:false)
         window.delegate = self
         window.title = "时迹"
@@ -33,9 +51,15 @@ import AppKit
         window.isReleasedWhenClosed = false
         window.isRestorable = false
         window.contentView = host
-        window.center()
+        // Keep the control panel on the laptop when an external display is primary.
+        if let screen=NSScreen.screens.first(where: { screen in
+            guard let id=screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber else {return false}
+            return CGDisplayIsBuiltin(id.uint32Value) != 0
+        }) {
+            let area=screen.visibleFrame
+            window.setFrameOrigin(NSPoint(x:area.midX-window.frame.width/2,y:area.midY-window.frame.height/2))
+        } else {window.center()}
         quick.delegate=self
-        menuNeedsUpdate(quick)
         extra.menu=quick
         r.changed = {[weak self] in self?.updateIcon()}
         r.onIssue = {[weak self] in self?.show()}
@@ -84,8 +108,6 @@ import AppKit
     @objc func quickStart() { if r.mode == .ready { startFromMenu() } }
     @objc func resume() { if r.mode == .paused { startFromMenu() } }
     private func startFromMenu() {
-        r.refresh()
-        guard r.permission else {show();r.authorize();return}
         r.start()
         if r.mode == .running {
             if !window.isMiniaturized { closeWindow() }
@@ -93,13 +115,20 @@ import AppKit
         } else {show()}
     }
     @objc func stop() {r.stop();if r.warning {show()}}
-    func windowWillClose(_ n:Notification) {r.visible = false}
+    func windowWillClose(_ n:Notification) {hidePanel()}
     func windowDidMiniaturize(_ n:Notification) {r.visible = false}
+    func windowDidChangeOcclusionState(_ notification:Notification) {
+        guard let w=notification.object as? NSWindow else {return}
+        let shown = w.occlusionState.contains(.visible) && !w.isMiniaturized && w.isVisible && !NSApp.isHidden
+        if shown != r.visible {r.visible=shown}
+    }
     func windowDidDeminiaturize(_ n:Notification) {r.visible = true}
-    @objc func closeWindow() {r.visible = false;window.orderOut(nil)}
+    @objc func closeWindow() {hidePanel();window.orderOut(nil)}
     @objc func quit() {NSApp.terminate(nil)}
     @objc func show() {
         r.refresh()
+        releaseTask?.cancel()
+        if !(window.contentView is NSHostingView<Panel>) {window.contentView=makePanel()}
         r.visible = true
         NSApp.unhide(nil)
         NSApp.activate(ignoringOtherApps:true)
@@ -107,9 +136,13 @@ import AppKit
         window.makeKeyAndOrderFront(nil)
         window.makeFirstResponder(nil)
     }
+    func applicationDidHide(_ n:Notification) {r.visible=false}
+    func applicationDidUnhide(_ n:Notification) {
+        if window.isVisible && !window.isMiniaturized {r.visible=true}
+    }
     func applicationDidBecomeActive(_ notification:Notification) {r.refresh()}
     func applicationShouldHandleReopen(_ sender:NSApplication,hasVisibleWindows flag:Bool)->Bool {show();return true}
-    func applicationWillTerminate(_ n:Notification) {r.stop()}
+    func applicationWillTerminate(_ n:Notification) {releaseTask?.cancel();pressure.cancel();r.stop()}
 }
 #if !PREVIEW
 @main struct Shiji {
