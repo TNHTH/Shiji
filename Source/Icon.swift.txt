@@ -1,0 +1,34 @@
+import AppKit
+let rep=NSBitmapImageRep(bitmapDataPlanes:nil,pixelsWide:1024,pixelsHigh:1024,bitsPerSample:8,samplesPerPixel:4,hasAlpha:true,isPlanar:false,colorSpaceName:.deviceRGB,bytesPerRow:0,bitsPerPixel:0)!
+NSGraphicsContext.current=NSGraphicsContext(bitmapImageRep:rep)
+let base=NSBezierPath(roundedRect:NSRect(x:98,y:98,width:828,height:828),xRadius:190,yRadius:190)
+let g=NSGradient(colors:[NSColor(srgbRed:0.20,green:0.82,blue:0.72,alpha:1),NSColor(srgbRed:0,green:0.49,blue:0.45,alpha:1),NSColor(srgbRed:0,green:0.25,blue:0.28,alpha:1)])!
+g.draw(in:base,angle:-65)
+NSColor.white.withAlphaComponent(0.32).setStroke()
+base.lineWidth=5
+base.stroke()
+let ctx=NSGraphicsContext.current!.cgContext
+ctx.translateBy(x:512,y:512)
+ctx.setLineCap(.round)
+ctx.setLineJoin(.round)
+ctx.setShadow(offset:CGSize(width:0,height:-8),blur:14,color:NSColor.black.withAlphaComponent(0.18).cgColor)
+ctx.setStrokeColor(NSColor.white.cgColor)
+ctx.setLineWidth(50)
+for _ in 0..<4 {
+ ctx.move(to:CGPoint(x:-255,y:126))
+ ctx.addLine(to:CGPoint(x:-255,y:184))
+ ctx.addQuadCurve(to:CGPoint(x:-184,y:255),control:CGPoint(x:-255,y:255))
+ ctx.addLine(to:CGPoint(x:-126,y:255))
+ ctx.strokePath()
+ ctx.rotate(by:.pi/2)
+}
+ctx.setLineWidth(38)
+ctx.addArc(center:.zero,radius:172,startAngle:0.28,endAngle:5.96,clockwise:false)
+ctx.strokePath()
+ctx.setLineWidth(46)
+ctx.move(to:CGPoint(x:0,y:86))
+ctx.addLine(to:.zero);ctx.addLine(to:CGPoint(x:79,y:-46))
+ctx.strokePath()
+ctx.setFillColor(NSColor(srgbRed:1,green:0.84,blue:0.36,alpha:1).cgColor)
+ctx.fillEllipse(in:CGRect(x:146,y:-26,width:52,height:52))
+try rep.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:CommandLine.arguments[1]))

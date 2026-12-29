@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+<key>CFBundleName</key><string>时迹</string>
+<key>CFBundleDisplayName</key><string>时迹</string>
+<key>CFBundleIdentifier</key><string>local.tnhth.Shiji</string>
+<key>CFBundleExecutable</key><string>Shiji</string>
+<key>CFBundleIconFile</key><string>Clock.icns</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleShortVersionString</key><string>1.2</string>
+<key>CFBundleVersion</key><string>3</string>
+<key>LSMinimumSystemVersion</key><string>27.0</string>
+<key>NSHighResolutionCapable</key><true/>
+<key>CFBundleDevelopmentRegion</key><string>zh_CN</string>
+<key>NSDocumentsFolderUsageDescription</key><string>将你主动开启后生成的截图和时间线存到「文稿/时迹」。</string>
+<key>NSScreenCaptureUsageDescription</key><string>只有按下开始或继续后，才会定时截取所选屏幕，保存到文稿中的时迹文件夹。</string>
+<key>NSPrincipalClass</key><string>NSApplication</string>
+</dict></plist>
